@@ -208,7 +208,7 @@ class CvNormalizer {
             $lang = preg_replace('/^Languages?:\s*/i', '', $lang);
             
             // Format: "English (Fluent)" or "English | Fluent" -> keep as is for now, exporter will format
-            if (preg_match('/^([^|(–-:]+?)(?:\s*[|:]\s*|\(|–|-)([^)]+)\)?$/i', $lang, $match)) {
+            if (preg_match('/^([^|(\-–:]+?)(?:\s*[|:]\s*|\(|–|-)([^)]+)\)?$/i', $lang, $match)) {
                 $langName = trim($match[1]);
                 $proficiency = trim($match[2]);
                 if ($proficiency !== '' && strlen($proficiency) < 30) {

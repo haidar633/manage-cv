@@ -7,6 +7,110 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## CV Automation Pipeline
+
+This project is a CV automation tool that transforms raw client CVs into professional, templated documents using AI-powered paraphrasing.
+
+### Overview
+
+The system follows this pipeline:
+
+```
+Raw CV (DOCX/PDF) → CvExtractor → CvParaphraser → Placeholder Replacement → Base Template → PDF Export
+```
+
+### Quick Start
+
+#### 1. Configure a Profile
+
+Add a profile to `config/cv.php`:
+
+```php
+'profiles' => [
+    'surayya' => [
+        'source' => storage_path('app/templates/surayya_source.docx'),
+        'output_dir' => storage_path('app/output/surayya'),
+    ],
+],
+```
+
+#### 2. Place Files
+
+- **Base Template**: Place your master template at `resources/cv/template CV.docx` (or update `config/cv.php`)
+- **Source CV**: Place the raw client CV at the path specified in the profile's `source` key
+
+#### 3. Generate CV
+
+**Via HTTP Route:**
+```
+GET /cv/generate/{profileKey}?pdf=true&download=false
+```
+
+**Via CLI Command:**
+```bash
+php artisan cv:generate surayya
+php artisan cv:generate surayya --no-pdf  # Skip PDF, only DOCX
+php artisan cv:generate --list  # List available profiles
+```
+
+### Adding a New Profile
+
+1. Place the raw client CV file in `storage/app/templates/` (or your preferred location)
+2. Add the profile to `config/cv.php`:
+   ```php
+   'profiles' => [
+       'client_name' => [
+           'source' => storage_path('app/templates/client_source.docx'),
+           'output_dir' => storage_path('app/output/client_name'),
+       ],
+   ],
+   ```
+3. Run the generator:
+   ```bash
+   php artisan cv:generate client_name
+   ```
+
+### Template Placeholders
+
+The base template should use these placeholders:
+
+- **Basic Info**: `{NAME}`, `{TITLE}`, `{ADDRESS}`, `{PHONE}`, `{EMAIL}`, `{LINKEDIN}`, `{WEBSITE}`, `{NATIONALITY}`, `{VISA}`
+- **Summary**: `{SUMMARY}`
+- **Experience**: `{EXPERIENCE_1_TITLE}`, `{EXPERIENCE_1_COMPANY}`, `{EXPERIENCE_1_DATES}`, `{EXPERIENCE_1_LOCATION}`, `{EXPERIENCE_1_BULLETS}`
+- **Education**: `{EDUCATION_1_DEGREE}`, `{EDUCATION_1_INSTITUTION}`, `{EDUCATION_1_DATES}`
+- **Skills**: `{SKILLS}`
+- **Languages**: `{LANGUAGES}`
+- **Certificates**: `{CERTIFICATES}`
+
+### Configuration
+
+Key configuration files:
+
+- `config/cv.php` - Template paths, profiles, paraphrasing settings
+- `config/services.php` - AI API keys (RapidAPI for paraphrasing)
+
+### Services
+
+- **CvExtractor**: Extracts structured data from raw CV files
+- **CvParaphraser**: Paraphrases CV sections using AI
+- **CvPlaceholderReplacer**: Replaces placeholders in templates
+- **CvPdfExporter**: Converts DOCX to PDF
+- **CvGenerator**: Orchestrates the complete pipeline
+
+### Output
+
+Generated files are saved to the profile's `output_dir`:
+- `{Name}.docx` - Filled template
+- `{Name}.pdf` - PDF export (if enabled)
+
+### API Endpoints
+
+- `GET /cv/generate/{profileKey}` - Generate CV (returns JSON with file paths)
+- `GET /cv/generate/{profileKey}?download=true` - Download generated PDF
+- `GET /cv/profiles` - List available profiles
+
+---
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
