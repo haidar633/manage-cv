@@ -1,8 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section class="bg-white rounded-2xl shadow p-8">
+    <section class="bg-white rounded-2xl shadow p-8">
             <div class="flex items-start justify-between gap-6 flex-col lg:flex-row">
                 <div>
                     <h2 class="text-2xl font-semibold text-slate-900">Turn messy CVs into polished templates</h2>
@@ -63,30 +62,18 @@
             </form>
         </section>
 
-        <aside class="space-y-6">
-            <div class="bg-white rounded-2xl shadow p-6">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Template summary</h3>
-                <p class="mt-3 text-sm text-slate-600 leading-relaxed">
-                    The exported document uses the same layout and styling as the reference `Cv.docx`.
-                    Experience and education entries become bullet blocks, while skills and languages are rendered inline.
-                </p>
-                <ul class="mt-4 space-y-2 text-sm text-slate-600">
-                    <li>• Preserve typography and spacing from the template</li>
-                    <li>• Clone rows automatically for multi-line sections</li>
-                    <li>• Supports DOCX or PDF output</li>
-                </ul>
-            </div>
-
-            <div id="batch-help" class="bg-slate-900 text-white rounded-2xl shadow p-6">
-                <h3 class="text-sm font-semibold uppercase tracking-wide">Need batch mode?</h3>
-                <p class="mt-3 text-sm text-slate-100 leading-relaxed">
-                    Coming soon: drop a whole folder of CVs and get a ready-to-download bundle
-                    formatted to the same template. The existing batch endpoint is still available if you already use it.
-                </p>
-            </div>
-        </aside>
+    <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white border border-slate-200 rounded-xl p-6">
+            <h3 class="text-lg font-semibold text-slate-900 mb-4">Files Processed Per Day</h3>
+            <canvas id="filesChart" style="max-height: 300px;"></canvas>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-6">
+            <h3 class="text-lg font-semibold text-slate-900 mb-4">Files Processed Per Month</h3>
+            <canvas id="monthChart" style="max-height: 300px;"></canvas>
+        </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>
         const fileInput = document.getElementById('files');
         const fileLabel = document.getElementById('fileLabel');
@@ -100,6 +87,79 @@
                 const names = files.slice(0, 3).map(f => f.name).join(', ');
                 const extra = files.length > 3 ? ` +${files.length - 3} more` : '';
                 fileLabel.textContent = `${names}${extra}`;
+            });
+        }
+
+        // Initialize files per day chart
+        const chartCanvas = document.getElementById('filesChart');
+        if (chartCanvas) {
+            const ctx = chartCanvas.getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: @json($chartLabels ?? []),
+                    datasets: [{
+                        label: 'Number of Files',
+                        data: @json($chartCounts ?? []),
+                        borderColor: 'rgb(15, 23, 42)',
+                        backgroundColor: 'rgba(15, 23, 42, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize monthly chart
+        const monthCanvas = document.getElementById('monthChart');
+        if (monthCanvas) {
+            const ctx = monthCanvas.getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: @json($monthLabels ?? []),
+                    datasets: [{
+                        label: 'Number of Files',
+                        data: @json($monthCounts ?? []),
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
             });
         }
     </script>

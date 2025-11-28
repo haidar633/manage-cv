@@ -39,4 +39,13 @@ return [
         'binary' => env('PDFTOTEXT_BINARY'),
     ],
 
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+    ],
+
+    'rapidapi' => [
+        'api_key' => env('RAPIDAPI_KEY', '33ecd4d895msh2a3d0a8b9deeb8bp17503fjsne441679bf670'),
+        'paraphrase_host' => 'rewriter-paraphraser-text-changer-multi-language.p.rapidapi.com',
+    ],
+
 ];

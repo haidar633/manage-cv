@@ -5,7 +5,6 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMXPath;
-use Illuminate\Support\Str;
 use ZipArchive;
 
 class CvExporter
@@ -22,7 +21,7 @@ class CvExporter
         'Languages',
     ];
 
-    public function make(array $data, ?string $targetDir = null, string $format = 'docx'): string
+    public function make(array $data, ?string $targetDir = null, string $format = 'docx', ?string $fileName = null): string
     {
         $targetDir = $targetDir ?: storage_path('app/exports/' . date('Ymd'));
         @mkdir($targetDir, 0775, true);
@@ -36,6 +35,7 @@ class CvExporter
             'linkedin'    => $this->sanitize($data['linkedin'] ?? ''),
             'website'     => $this->sanitize($data['website'] ?? ''),
             'nationality' => $this->sanitize($data['nationality'] ?? ''),
+            'visa'        => $this->sanitize($data['visa'] ?? ''),
             'summary'     => $this->sanitize($data['summary'] ?? '', keepLineBreaks: true),
         ];
 
@@ -47,13 +47,20 @@ class CvExporter
             'languages'    => $this->sanitizeArray($data['languages'] ?? []),
         ];
 
-        $safeName = $fields['full_name'] !== '' ? $fields['full_name'] : 'cv';
-        $safeName = Str::slug($safeName, '_');
-        $docxPath = $targetDir . '/' . $safeName . '_cv.docx';
+        if ($fileName) {
+            $docxPath = $this->buildFromProvidedName($targetDir, $fileName);
+        } else {
+            $fileBase = $this->buildFileBaseName($fields['full_name'] ?: 'CV');
+            $docxPath = $this->buildUniquePath($targetDir, $fileBase);
+        }
 
         $templatePath = resource_path('cv/template CV.docx');
         if (!is_file($templatePath)) {
             throw new \RuntimeException('CV template not found at resources/cv/template CV.docx');
+        }
+
+        if (is_file($docxPath) && !@unlink($docxPath)) {
+            throw new \RuntimeException("Unable to replace existing CV at {$docxPath}");
         }
 
         if (!@copy($templatePath, $docxPath)) {
@@ -132,6 +139,7 @@ class CvExporter
             $this->formatSegment('LinkedIn', $fields['linkedin']),
             $this->formatSegment('Website', $fields['website']),
             $this->formatSegment('Nationality', $fields['nationality']),
+            $this->formatSegment('Visa', $fields['visa']),
         ]);
         if ($centeredParas->length >= 4) {
             if (!empty($line2Segments)) {
@@ -262,7 +270,32 @@ class CvExporter
             return;
         }
 
-        $line = implode(' | ', $languages);
+        // Format languages as "Language: value | Language: value" according to template
+        $formattedLanguages = [];
+        foreach ($languages as $lang) {
+            $lang = trim($lang);
+            if ($lang === '') continue;
+            
+            // If already in "Language: value" format, use as is
+            if (preg_match('/^([^:]+):\s*(.+)$/', $lang, $match)) {
+                $formattedLanguages[] = trim($match[1]) . ': ' . trim($match[2]);
+            } 
+            // If in "Language (proficiency)" format, convert to "Language: proficiency"
+            elseif (preg_match('/^([^(]+)\s*\(([^)]+)\)$/', $lang, $match)) {
+                $formattedLanguages[] = trim($match[1]) . ': ' . trim($match[2]);
+            }
+            // If just language name, add default value "0" or proficiency
+            else {
+                // Try to extract proficiency if it exists
+                if (preg_match('/^(.+?)\s+(fluent|native|proficient|basic|intermediate|advanced)$/i', $lang, $match)) {
+                    $formattedLanguages[] = trim($match[1]) . ': ' . ucfirst(strtolower($match[2]));
+                } else {
+                    $formattedLanguages[] = $lang . ': 0';
+                }
+            }
+        }
+
+        $line = implode(' | ', $formattedLanguages);
         if ($paragraph) {
             $this->setParagraphText($dom, $paragraph, $line);
         } else {
@@ -379,6 +412,16 @@ class CvExporter
 
     private function createBulletParagraph(DOMDocument $dom, string $text): DOMElement
     {
+        // Remove existing bullet points and leading whitespace to avoid double bullets
+        $text = preg_replace('/^[\s•\-\*\+\.]+\s*/u', '', trim($text));
+        $text = preg_replace('/^\d+[\.\)]\s*/u', '', $text); // Remove numbered bullets
+        $text = trim($text);
+        
+        // If text is empty after cleaning, use a space to avoid empty bullet
+        if ($text === '') {
+            $text = ' ';
+        }
+        
         $p = $dom->createElementNS(self::NS_W, 'w:p');
 
         $pPr = $dom->createElementNS(self::NS_W, 'w:pPr');
@@ -650,6 +693,46 @@ class CvExporter
             }
         }
         return $clean;
+    }
+
+    private function buildFileBaseName(string $name): string
+    {
+        $name = preg_replace('/[\\\\\\/:*?"<>|]+/', ' ', $name);
+        $name = trim(preg_replace('/\s+/', ' ', $name), " .");
+        return $name !== '' ? $name : 'CV';
+    }
+
+    private function buildUniquePath(string $directory, string $baseName): string
+    {
+        $index = 0;
+        do {
+            $suffix = $index > 0 ? ' (' . $index . ')' : '';
+            $fileName = $baseName . $suffix . '.docx';
+            $fullPath = $directory . DIRECTORY_SEPARATOR . $fileName;
+            $index++;
+        } while (file_exists($fullPath));
+
+        return $fullPath;
+    }
+
+    private function buildFromProvidedName(string $directory, string $fileName): string
+    {
+        $fileName = trim($fileName);
+        if ($fileName === '') {
+            throw new \InvalidArgumentException('Provided file name must not be empty.');
+        }
+
+        $fileName = preg_replace('/[\\\\\\/:*?"<>|]+/', ' ', $fileName);
+        if (!str_ends_with(strtolower($fileName), '.docx')) {
+            $fileName .= '.docx';
+        }
+
+        $fileName = trim(preg_replace('/\s+/', ' ', $fileName));
+        if ($fileName === '') {
+            $fileName = 'CV.docx';
+        }
+
+        return $directory . DIRECTORY_SEPARATOR . $fileName;
     }
 }
 
